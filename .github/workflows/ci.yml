@@ -38,7 +38,7 @@ jobs:
         run: go vet ./...
       - name: Apply migrations and dev seed
         run: |
-          for f in db/migrations/*.sql db/seed_dev.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+          for f in db/migrations/*.sql db/seed_dev.sql db/seed_dev_org2.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: go test (unit and database tests)
         run: go test ./...
 
