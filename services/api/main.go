@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/S5in/mould-risk-iot/internal/alert"
 	"github.com/S5in/mould-risk-iot/internal/apistore"
 	"github.com/S5in/mould-risk-iot/internal/auth"
 	"github.com/S5in/mould-risk-iot/internal/httpapi"
@@ -46,7 +47,16 @@ func main() {
 	}
 	defer pool.Close()
 
-	handler := httpapi.New(apistore.New(pool), tokens, log).Handler()
+	store := apistore.New(pool)
+	handler := httpapi.New(store, tokens, log).Handler()
+
+	// Background job: every minute, open or close sustained-risk alerts.
+	checker, err := alert.NewChecker(store, alert.DefaultConfig(), log)
+	if err != nil {
+		log.Error("alert config invalid", "err", err)
+		os.Exit(1)
+	}
+	go checker.Run(ctx, time.Minute)
 
 	srv := &http.Server{
 		Addr:              addr,

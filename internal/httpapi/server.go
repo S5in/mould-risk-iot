@@ -42,6 +42,7 @@ type Store interface {
 	// UserByEmail is the one lookup that is not org-scoped: at login we do not
 	// know the org yet. Emails are unique across all orgs.
 	UserByEmail(ctx context.Context, email string) (u User, found bool, err error)
+	ListAlerts(ctx context.Context, orgID string, openOnly bool, limit int) ([]Alert, error)
 }
 
 // Server wires dependencies to routes.
@@ -84,6 +85,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/rooms/{id}/readings/latest", s.requireAuth(s.latestReading))
 	mux.HandleFunc("GET /v1/rooms/{id}/readings", s.requireAuth(s.readings))
 	mux.HandleFunc("GET /v1/rooms/{id}/risk", s.requireAuth(s.roomRisk))
+	mux.HandleFunc("GET /v1/alerts", s.requireAuth(s.listAlerts))
 	return mux
 }
 

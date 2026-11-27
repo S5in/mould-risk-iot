@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/S5in/mould-risk-iot/internal/alert"
 	"github.com/S5in/mould-risk-iot/internal/httpapi"
 )
 
@@ -136,4 +137,106 @@ func (s *Store) CreateUser(ctx context.Context, orgSlug, email, passwordHash, ro
 		return "", fmt.Errorf("no organisation with slug %q", orgSlug)
 	}
 	return id, err
+}
+
+// ---- Alerts: queries used by the background checker (internal only) ----
+
+// RoomsWithReadingsSince lists every room, in every organisation, that has
+// reported since the given time. Only the alert checker calls this.
+func (s *Store) RoomsWithReadingsSince(ctx context.Context, since time.Time) ([]alert.Room, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT DISTINCT r.id::text, r.org_id::text
+		   FROM readings rd JOIN rooms r ON r.id = rd.room_id
+		  WHERE rd.device_time >= $1`, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []alert.Room
+	for rows.Next() {
+		var r alert.Room
+		if err := rows.Scan(&r.ID, &r.OrgID); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// RoomPoints returns a room's readings since the given time, oldest first.
+func (s *Store) RoomPoints(ctx context.Context, roomID string, since time.Time) ([]alert.Point, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT device_time, temperature_c, humidity_rh
+		   FROM readings WHERE room_id = $1 AND device_time >= $2
+		  ORDER BY device_time`, roomID, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []alert.Point
+	for rows.Next() {
+		var p alert.Point
+		if err := rows.Scan(&p.Time, &p.TempC, &p.RH); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) OpenAlertFor(ctx context.Context, roomID string) (alert.OpenAlert, bool, error) {
+	var a alert.OpenAlert
+	err := s.pool.QueryRow(ctx,
+		`SELECT id::text, started_at FROM alerts WHERE room_id = $1 AND ended_at IS NULL`, roomID).
+		Scan(&a.ID, &a.StartedAt)
+	if err == pgx.ErrNoRows {
+		return a, false, nil
+	}
+	return a, err == nil, err
+}
+
+// StartAlert opens an alert. If one is already open for the room (another
+// checker got there first), the unique index makes this a no-op.
+func (s *Store) StartAlert(ctx context.Context, orgID, roomID, level string, startedAt time.Time, reason string) error {
+	_, err := s.pool.Exec(ctx,
+		`INSERT INTO alerts (org_id, room_id, level, started_at, reason)
+		 VALUES ($1, $2, $3, $4, $5)
+		 ON CONFLICT (room_id) WHERE ended_at IS NULL DO NOTHING`,
+		orgID, roomID, level, startedAt, reason)
+	return err
+}
+
+func (s *Store) EndAlert(ctx context.Context, alertID string, endedAt time.Time) error {
+	_, err := s.pool.Exec(ctx,
+		`UPDATE alerts SET ended_at = $2 WHERE id = $1 AND ended_at IS NULL`, alertID, endedAt)
+	return err
+}
+
+// ---- Alerts: query used by the API (org-scoped like everything else) ----
+
+func (s *Store) ListAlerts(ctx context.Context, orgID string, openOnly bool, limit int) ([]httpapi.Alert, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT a.id::text, a.room_id::text, r.name, p.name, a.level,
+		        a.started_at, a.ended_at, a.reason
+		   FROM alerts a
+		   JOIN rooms r ON r.id = a.room_id
+		   JOIN properties p ON p.id = r.property_id
+		  WHERE a.org_id = $1 AND ($2 = false OR a.ended_at IS NULL)
+		  ORDER BY a.started_at DESC
+		  LIMIT $3`, orgID, openOnly, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []httpapi.Alert
+	for rows.Next() {
+		var a httpapi.Alert
+		if err := rows.Scan(&a.ID, &a.RoomID, &a.RoomName, &a.PropertyName, &a.Level,
+			&a.StartedAt, &a.EndedAt, &a.Reason); err != nil {
+			return nil, err
+		}
+		a.Open = a.EndedAt == nil
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
