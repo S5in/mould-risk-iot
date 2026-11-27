@@ -23,6 +23,7 @@ const (
 type fakeStore struct {
 	pingErr error
 	err     error
+	latest  *Reading // if set, LatestReading returns this for orgA/roomA
 }
 
 func (f fakeStore) Ping(context.Context) error { return f.pingErr }
@@ -50,6 +51,9 @@ func (f fakeStore) ListRooms(_ context.Context, org, prop string) ([]Room, bool,
 func (f fakeStore) LatestReading(_ context.Context, org, room string) (Reading, bool, error) {
 	if org != orgA || room != roomA {
 		return Reading{}, false, f.err
+	}
+	if f.latest != nil {
+		return *f.latest, true, nil
 	}
 	return Reading{Time: time.Unix(0, 0).UTC(), TemperatureC: 20.5, HumidityRH: 65}, true, nil
 }

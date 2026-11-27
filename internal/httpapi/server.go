@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/S5in/mould-risk-iot/internal/risk"
 )
 
 // Property, Room and Reading are the shapes the API returns as JSON.
@@ -47,10 +49,22 @@ type Server struct {
 	db     Store
 	tokens Tokens
 	log    *slog.Logger
+	th     risk.Thresholds
+	now    func() time.Time // replaceable in tests
 }
 
+// New builds a server with the default risk thresholds.
 func New(db Store, tokens Tokens, log *slog.Logger) *Server {
-	return &Server{db: db, tokens: tokens, log: log}
+	return &Server{db: db, tokens: tokens, log: log, th: risk.DefaultThresholds(), now: time.Now}
+}
+
+// SetThresholds replaces the risk thresholds, refusing values that do not make sense.
+func (s *Server) SetThresholds(th risk.Thresholds) error {
+	if err := th.Validate(); err != nil {
+		return err
+	}
+	s.th = th
+	return nil
 }
 
 // Tokens issues tokens at login and verifies them on every protected request.
@@ -69,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/properties/{id}/rooms", s.requireAuth(s.listRooms))
 	mux.HandleFunc("GET /v1/rooms/{id}/readings/latest", s.requireAuth(s.latestReading))
 	mux.HandleFunc("GET /v1/rooms/{id}/readings", s.requireAuth(s.readings))
+	mux.HandleFunc("GET /v1/rooms/{id}/risk", s.requireAuth(s.roomRisk))
 	return mux
 }
 
