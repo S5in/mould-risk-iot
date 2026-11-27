@@ -71,7 +71,7 @@ func doBody(t *testing.T, db Store, org, method, path, body string) *httptest.Re
 	s := New(db, fakeTokens{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if org != "" {
-		req = req.WithContext(WithOrg(req.Context(), org))
+		req.Header.Set("Authorization", "Bearer valid-for:"+org)
 	}
 	rec := httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, req)

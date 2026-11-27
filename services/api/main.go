@@ -46,19 +46,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	store := apistore.New(pool)
-	var handler http.Handler = httpapi.New(store, tokens, log).Handler()
-
-	// TEMPORARY until login exists (step 5): act as one fixed organisation.
-	if slug := os.Getenv("DEV_ORG_SLUG"); slug != "" {
-		orgID, err := store.OrgIDBySlug(ctx, slug)
-		if err != nil {
-			log.Error("DEV_ORG_SLUG not found", "slug", slug, "err", err)
-			os.Exit(1)
-		}
-		log.Warn("DEV MODE: every request is treated as this organisation", "slug", slug)
-		handler = httpapi.DevOrg(orgID, handler)
-	}
+	handler := httpapi.New(apistore.New(pool), tokens, log).Handler()
 
 	srv := &http.Server{
 		Addr:              addr,

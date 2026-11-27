@@ -19,13 +19,6 @@ func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 
 func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
 
-// OrgIDBySlug is used only by the temporary dev login stand-in.
-func (s *Store) OrgIDBySlug(ctx context.Context, slug string) (string, error) {
-	var id string
-	err := s.pool.QueryRow(ctx, `SELECT id::text FROM organisations WHERE slug = $1`, slug).Scan(&id)
-	return id, err
-}
-
 func (s *Store) ListProperties(ctx context.Context, orgID string) ([]httpapi.Property, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id::text, name FROM properties WHERE org_id = $1 ORDER BY name`, orgID)

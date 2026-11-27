@@ -45,24 +45,30 @@ type Store interface {
 // Server wires dependencies to routes.
 type Server struct {
 	db     Store
-	tokens TokenIssuer
+	tokens Tokens
 	log    *slog.Logger
 }
 
-func New(db Store, tokens TokenIssuer, log *slog.Logger) *Server {
+func New(db Store, tokens Tokens, log *slog.Logger) *Server {
 	return &Server{db: db, tokens: tokens, log: log}
 }
 
-// Handler returns the router. /health is public; everything under /v1/ needs
-// an organisation in the request context (set by the auth middleware).
+// Tokens issues tokens at login and verifies them on every protected request.
+type Tokens interface {
+	TokenIssuer
+	TokenVerifier
+}
+
+// Handler returns the router. Only /health and login are public; every other
+// route is wrapped in requireAuth, which takes the organisation from the token.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("POST /v1/auth/login", s.login)
-	mux.HandleFunc("GET /v1/properties", s.listProperties)
-	mux.HandleFunc("GET /v1/properties/{id}/rooms", s.listRooms)
-	mux.HandleFunc("GET /v1/rooms/{id}/readings/latest", s.latestReading)
-	mux.HandleFunc("GET /v1/rooms/{id}/readings", s.readings)
+	mux.HandleFunc("GET /v1/properties", s.requireAuth(s.listProperties))
+	mux.HandleFunc("GET /v1/properties/{id}/rooms", s.requireAuth(s.listRooms))
+	mux.HandleFunc("GET /v1/rooms/{id}/readings/latest", s.requireAuth(s.latestReading))
+	mux.HandleFunc("GET /v1/rooms/{id}/readings", s.requireAuth(s.readings))
 	return mux
 }
 

@@ -34,6 +34,17 @@ func (fakeTokens) Issue(userID, orgID, role string) (string, time.Time, error) {
 	return "TOKEN:" + userID + ":" + orgID + ":" + role, time.Unix(0, 0), nil
 }
 
+// Verify accepts only "valid-for:<org>", standing in for a correctly signed token.
+func (fakeTokens) Verify(token string) (*auth.Claims, error) {
+	org, ok := strings.CutPrefix(token, "valid-for:")
+	if !ok || org == "" {
+		return nil, auth.ErrInvalidToken
+	}
+	c := &auth.Claims{OrgID: org, Role: "viewer"}
+	c.Subject = "user-1"
+	return c, nil
+}
+
 const loginPath = "/v1/auth/login"
 
 func TestLoginOK(t *testing.T) {
