@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDisclosure } from '@mantine/hooks'
 import { Alert, Anchor, Button, Card, Collapse, Container, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { api, ApiError, type Property, type Risk, type Room } from '../api'
+import { api, ApiError, type Alert as AlertInfo, type Property, type Risk, type Room } from '../api'
 import { useAuth } from '../auth'
 import RiskBadge from '../components/RiskBadge'
 import { ago } from '../format'
@@ -35,11 +35,13 @@ export default function RoomsPage() {
   const { logout } = useAuth()
   const [data, setData] = useState<PropertyView[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [alerts, setAlerts] = useState<AlertInfo[]>([])
 
   const refresh = useCallback(() => {
-    loadProperties()
-      .then((d) => {
+    Promise.all([loadProperties(), api.alerts('open')])
+      .then(([d, a]) => {
         setData(d)
+        setAlerts(a)
         setError(null)
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'Something went wrong'))
@@ -64,6 +66,18 @@ export default function RoomsPage() {
 
       {error && <Alert color="red" mb="md">{error}</Alert>}
       {!data && !error && <Group justify="center" py="xl"><Loader /></Group>}
+
+          {alerts.length > 0 && (
+        <Alert color="red" mb="md" title={`${alerts.length} open alert${alerts.length > 1 ? 's' : ''}`}>
+          <Stack gap={4}>
+            {alerts.map((a) => (
+              <Text key={a.id} size="sm">
+                <b>{a.property_name}, {a.room_name}:</b> {a.reason}
+              </Text>
+            ))}
+          </Stack>
+        </Alert>
+      )}
 
       {data && (
         <Stack>
@@ -103,7 +117,7 @@ function RoomCard({ room, risk }: RoomView) {
       </Group>
       {risk && (
         <>
-          <Anchor component="button" size="sm" mt="xs" display="block" onClick={toggle}>
+          <Anchor component="button" size="sm" mt="xs" display="block" ta="left" onClick={toggle}>
             {open ? 'Hide reasons' : 'Why?'}
           </Anchor>
           <Collapse expanded={open}>
@@ -115,4 +129,4 @@ function RoomCard({ room, risk }: RoomView) {
       )}
     </Card>
   )
-}
+}   
