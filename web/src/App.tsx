@@ -1,15 +1,18 @@
-import { Badge, Container, Group, Text, Title } from '@mantine/core'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './auth'
+import LoginPage from './pages/LoginPage'
+import RoomsPage from './pages/RoomsPage'
 
+// Which page to show for which address. Signed-out users can only reach /login.
 export default function App() {
+  const { signedIn } = useAuth()
   return (
-    <Container size="sm" py="md">
-      <Title order={2}>Mould Risk</Title>
-      <Text c="dimmed">The dashboard will appear here.</Text>
-      <Group mt="md">
-        <Badge color="green">low</Badge>
-        <Badge color="yellow">medium</Badge>
-        <Badge color="red">high</Badge>
-      </Group>
-    </Container>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={signedIn ? <Navigate to="/" replace /> : <LoginPage />} />
+        <Route path="/" element={signedIn ? <RoomsPage /> : <Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
