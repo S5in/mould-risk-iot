@@ -1,25 +1,118 @@
-import { useEffect, useState } from 'react'
-import { Button, Container, Group, Text, Title } from '@mantine/core'
-import { api, type Property } from '../api'
+import { useCallback, useEffect, useState } from 'react'
+import { useDisclosure } from '@mantine/hooks'
+import { Alert, Anchor, Button, Card, Collapse, Container, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { api, ApiError, type Property, type Risk, type Room } from '../api'
 import { useAuth } from '../auth'
+import RiskBadge from '../components/RiskBadge'
+import { ago } from '../format'
 
-// Placeholder: proves the token works. Step 6 turns this into the real rooms page.
+type RoomView = { room: Room; risk: Risk | null } // risk is null when the room has no readings yet
+type PropertyView = { property: Property; rooms: RoomView[] }
+
+// Fetch properties, then each property's rooms, then each room's risk.
+// Promise.all runs the requests in parallel instead of one after another.
+async function loadProperties(): Promise<PropertyView[]> {
+  const properties = await api.properties()
+  return Promise.all(
+    properties.map(async (property) => {
+      const rooms = await api.rooms(property.id)
+      const views = await Promise.all(
+        rooms.map(async (room) => {
+          try {
+            return { room, risk: await api.risk(room.id) }
+          } catch (e) {
+            if (e instanceof ApiError && e.status === 404) return { room, risk: null }
+            throw e
+          }
+        }),
+      )
+      return { property, rooms: views }
+    }),
+  )
+}
+
 export default function RoomsPage() {
   const { logout } = useAuth()
-  const [properties, setProperties] = useState<Property[]>([])
+  const [data, setData] = useState<PropertyView[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    api.properties().then(setProperties).catch(() => {})
+  const refresh = useCallback(() => {
+    loadProperties()
+      .then((d) => {
+        setData(d)
+        setError(null)
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : 'Something went wrong'))
   }, [])
+
+  // Load when the page opens, then every 60 seconds (nodes report every 30 s).
+  useEffect(() => {
+    refresh()
+    const timer = setInterval(refresh, 60_000)
+    return () => clearInterval(timer) // stop the timer when leaving the page
+  }, [refresh])
 
   return (
     <Container size="sm" py="md">
-      <Group justify="space-between">
+      <Group justify="space-between" mb="md">
         <Title order={3}>Rooms</Title>
-        <Button variant="subtle" size="xs" onClick={logout}>Sign out</Button>
+        <Group gap="xs">
+          <Button variant="default" size="xs" onClick={refresh}>Refresh</Button>
+          <Button variant="subtle" size="xs" onClick={logout}>Sign out</Button>
+        </Group>
       </Group>
-      <Text mt="md">Signed in. Your properties:</Text>
-      {properties.map((p) => <Text key={p.id}>• {p.name}</Text>)}
+
+      {error && <Alert color="red" mb="md">{error}</Alert>}
+      {!data && !error && <Group justify="center" py="xl"><Loader /></Group>}
+
+      {data && (
+        <Stack>
+          {data.map(({ property, rooms }) => (
+            <Stack key={property.id} gap="xs">
+              <Text fw={600} c="dimmed" tt="uppercase" size="xs">{property.name}</Text>
+              {rooms.map(({ room, risk }) => <RoomCard key={room.id} room={room} risk={risk} />)}
+            </Stack>
+          ))}
+          <Text size="xs" c="dimmed" ta="center" mt="md">
+            Indicator only, based on air temperature and humidity. It is not a mould survey, a building
+            inspection or health advice.
+          </Text>
+        </Stack>
+      )}
     </Container>
+  )
+}
+
+function RoomCard({ room, risk }: RoomView) {
+  const [open, { toggle }] = useDisclosure(false)
+  return (
+    <Card withBorder radius="md" padding="md">
+      <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <div>
+          <Text fw={600}>{room.name}</Text>
+          {risk ? (
+            <Text size="sm" c="dimmed">
+              {risk.reading.temperature_c.toFixed(1)} °C · {risk.reading.humidity_rh.toFixed(1)}% RH · dew point{' '}
+              {risk.dew_point_c.toFixed(1)} °C · {ago(risk.age_seconds)}
+            </Text>
+          ) : (
+            <Text size="sm" c="dimmed">No readings yet</Text>
+          )}
+        </div>
+        {risk && <RiskBadge level={risk.level} stale={risk.stale} />}
+      </Group>
+      {risk && (
+        <>
+          <Anchor component="button" size="sm" mt="xs" display="block" onClick={toggle}>
+            {open ? 'Hide reasons' : 'Why?'}
+          </Anchor>
+          <Collapse expanded={open}>
+            <Stack gap={2} mt={4}>
+              {risk.reasons.map((r) => <Text key={r} size="sm">• {r}</Text>)}
+            </Stack>
+          </Collapse>
+        </>
+      )}
+    </Card>
   )
 }
