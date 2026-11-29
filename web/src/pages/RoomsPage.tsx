@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useState } from 'react'
 import { useDisclosure } from '@mantine/hooks'
 import { Alert, Anchor, Button, Card, Collapse, Container, Group, Loader, Stack, Text, Title } from '@mantine/core'
@@ -117,9 +118,14 @@ function RoomCard({ room, risk }: RoomView) {
       </Group>
       {risk && (
         <>
-          <Anchor component="button" size="sm" mt="xs" display="block" ta="left" onClick={toggle}>
+        <Group gap="md" mt="xs">
+            <Anchor component="button" size="sm" onClick={toggle}>
             {open ? 'Hide reasons' : 'Why?'}
-          </Anchor>
+            </Anchor>
+            <Anchor component={Link} to={`/rooms/${room.id}`} state={{ name: room.name }} size="sm">
+            History →
+            </Anchor>
+        </Group>
           <Collapse expanded={open}>
             <Stack gap={2} mt={4}>
               {risk.reasons.map((r) => <Text key={r} size="sm">• {r}</Text>)}

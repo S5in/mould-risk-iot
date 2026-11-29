@@ -9,7 +9,7 @@ import (
 const (
 	defaultHours = 24
 	maxHours     = 24 * 31
-	maxReadings  = 2000
+	maxReadings  = 3000
 )
 
 func (s *Server) listProperties(w http.ResponseWriter, r *http.Request) {

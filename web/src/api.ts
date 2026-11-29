@@ -101,5 +101,6 @@ export const api = {
   properties: () => request<Property[]>('/v1/properties'),
   rooms: (propertyId: string) => request<Room[]>(`/v1/properties/${propertyId}/rooms`),
   risk: (roomId: string) => request<Risk>(`/v1/rooms/${roomId}/risk`),
+  readings: (roomId: string, hours = 24) => request<Reading[]>(`/v1/rooms/${roomId}/readings?hours=${hours}`),
   alerts: (state: 'open' | 'all' = 'open') => request<Alert[]>(`/v1/alerts?state=${state}`),
 }
