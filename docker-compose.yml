@@ -44,6 +44,22 @@ services:
       PGDATABASE: mould
     restart: unless-stopped
 
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Keyword form, so the password comes from PGPASSWORD and needs no URL escaping.
+      DATABASE_URL: "host=db user=mould dbname=mould sslmode=disable"
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "127.0.0.1:8080:8080"        # only this PC; the phone reaches it through the Vite dev server
+    restart: unless-stopped
+
 volumes:
   db-data:
   mosquitto-data:
