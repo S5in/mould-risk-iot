@@ -149,7 +149,32 @@ func TestReadingsOfOtherOrgsRoomNotFound(t *testing.T) {
 		}
 	}
 }
+func TestHourlyOfOtherOrgsRoomNotFound(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	since := time.Now().AddDate(-10, 0, 0)
 
+	if _, found, err := f.store.HourlyReadings(ctx, f.demoOrg, f.otherRoom, since); err != nil || found {
+		t.Fatalf("demo-org hourly in other-org room: found=%v err=%v", found, err)
+	}
+	hs, found, err := f.store.HourlyReadings(ctx, f.otherOrg, f.otherRoom, since)
+	if err != nil || !found || len(hs) == 0 {
+		t.Fatalf("other-org hourly in own room: n=%d found=%v err=%v", len(hs), found, err)
+	}
+	total := 0
+	for i, h := range hs {
+		if h.Hour.Minute() != 0 || h.Hour.Second() != 0 {
+			t.Fatalf("bucket %v does not start on the hour", h.Hour)
+		}
+		if i > 0 && !h.Hour.After(hs[i-1].Hour) {
+			t.Fatal("hourly buckets not oldest first")
+		}
+		total += h.Count
+	}
+	if total < 12 {
+		t.Fatalf("buckets hold %d readings, want at least the 12 seed readings", total)
+	}
+}
 func TestUserByEmailIgnoresCase(t *testing.T) {
 	f := setup(t)
 	email := f.addUser(t, "other-org", "a-good-password")

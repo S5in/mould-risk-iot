@@ -29,6 +29,15 @@ type Reading struct {
 	HumidityRH   float64   `json:"humidity_rh"`
 }
 
+// HourlyReading is the average of one room's readings over one hour. Used for
+// the 7-day chart, where raw 30-second readings would be ~20,000 points.
+type HourlyReading struct {
+	Hour         time.Time `json:"hour"` // start of the hour
+	TemperatureC float64   `json:"temperature_c"`
+	HumidityRH   float64   `json:"humidity_rh"`
+	Count        int       `json:"count"` // readings averaged; 120 for a full hour at 30 s
+}
+
 // Store is everything the handlers need from the database. Every method that
 // returns tenant data takes orgID and must filter by it: that is the
 // organisation-isolation rule. found=false means "no such thing in this
@@ -39,6 +48,7 @@ type Store interface {
 	ListRooms(ctx context.Context, orgID, propertyID string) (rooms []Room, found bool, err error)
 	LatestReading(ctx context.Context, orgID, roomID string) (r Reading, found bool, err error)
 	Readings(ctx context.Context, orgID, roomID string, since time.Time, limit int) (rs []Reading, found bool, err error)
+	HourlyReadings(ctx context.Context, orgID, roomID string, since time.Time) (hs []HourlyReading, found bool, err error)
 	// UserByEmail is the one lookup that is not org-scoped: at login we do not
 	// know the org yet. Emails are unique across all orgs.
 	UserByEmail(ctx context.Context, email string) (u User, found bool, err error)
@@ -84,6 +94,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/properties/{id}/rooms", s.requireAuth(s.listRooms))
 	mux.HandleFunc("GET /v1/rooms/{id}/readings/latest", s.requireAuth(s.latestReading))
 	mux.HandleFunc("GET /v1/rooms/{id}/readings", s.requireAuth(s.readings))
+	mux.HandleFunc("GET /v1/rooms/{id}/readings/hourly", s.requireAuth(s.hourlyReadings))
 	mux.HandleFunc("GET /v1/rooms/{id}/risk", s.requireAuth(s.roomRisk))
 	mux.HandleFunc("GET /v1/alerts", s.requireAuth(s.listAlerts))
 	return mux

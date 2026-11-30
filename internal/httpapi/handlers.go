@@ -10,6 +10,8 @@ const (
 	defaultHours = 24
 	maxHours     = 24 * 31
 	maxReadings  = 3000
+	defaultDays  = 7
+	maxDays      = 31
 )
 
 func (s *Server) listProperties(w http.ResponseWriter, r *http.Request) {
@@ -108,6 +110,43 @@ func (s *Server) readings(w http.ResponseWriter, r *http.Request) {
 		rs = []Reading{}
 	}
 	writeJSON(w, http.StatusOK, rs)
+}
+
+// hourlyReadings returns hourly averages, oldest first, for the last ?days=
+// days (default 7). Hours with no readings are simply missing.
+func (s *Server) hourlyReadings(w http.ResponseWriter, r *http.Request) {
+	org, ok := requireOrg(w, r)
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	if !uuidRE.MatchString(id) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	days := defaultDays
+	if d := r.URL.Query().Get("days"); d != "" {
+		n, err := strconv.Atoi(d)
+		if err != nil || n < 1 || n > maxDays {
+			writeError(w, http.StatusBadRequest, "days must be a whole number from 1 to "+strconv.Itoa(maxDays))
+			return
+		}
+		days = n
+	}
+	since := s.now().AddDate(0, 0, -days)
+	hs, found, err := s.db.HourlyReadings(r.Context(), org, id, since)
+	if err != nil {
+		s.serverError(w, "hourly readings", err)
+		return
+	}
+	if !found {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	if hs == nil {
+		hs = []HourlyReading{}
+	}
+	writeJSON(w, http.StatusOK, hs)
 }
 
 // serverError logs the real error and gives the client a generic 500.

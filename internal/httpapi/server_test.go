@@ -64,6 +64,15 @@ func (f fakeStore) Readings(_ context.Context, org, room string, _ time.Time, _ 
 	}
 	return nil, true, nil // room exists, no readings in window
 }
+func (f fakeStore) HourlyReadings(_ context.Context, org, room string, _ time.Time) ([]HourlyReading, bool, error) {
+	if f.err != nil {
+		return nil, false, f.err
+	}
+	if org != orgA || room != roomA {
+		return nil, false, nil
+	}
+	return nil, true, nil
+}
 
 func do(t *testing.T, db Store, org, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -129,6 +138,7 @@ func TestOtherOrgGets404NotForbidden(t *testing.T) {
 		"/v1/properties/" + propA + "/rooms",
 		"/v1/rooms/" + roomA + "/readings/latest",
 		"/v1/rooms/" + roomA + "/readings",
+		"/v1/rooms/" + roomA + "/readings/hourly",
 	} {
 		want(t, do(t, fakeStore{}, orgB, "GET", p), 404)
 		want(t, do(t, fakeStore{}, orgA, "GET", p), 200)
@@ -157,6 +167,30 @@ func TestEmptyReadingsIsEmptyArray(t *testing.T) {
 
 func TestStoreErrorIs500WithoutDetail(t *testing.T) {
 	rec := do(t, fakeStore{err: errors.New("secret sql")}, orgA, "GET", "/v1/properties")
+	want(t, rec, 500)
+	if strings.Contains(rec.Body.String(), "secret") {
+		t.Fatal("error detail leaked")
+	}
+}
+func TestDaysValidation(t *testing.T) {
+	base := "/v1/rooms/" + roomA + "/readings/hourly?days="
+	for _, d := range []string{"0", "-1", "abc", "32"} {
+		want(t, do(t, fakeStore{}, orgA, "GET", base+d), 400)
+	}
+	want(t, do(t, fakeStore{}, orgA, "GET", base+"7"), 200)
+	want(t, do(t, fakeStore{}, orgA, "GET", "/v1/rooms/"+roomA+"/readings/hourly"), 200) // default 7
+}
+
+func TestEmptyHourlyIsEmptyArray(t *testing.T) {
+	rec := do(t, fakeStore{}, orgA, "GET", "/v1/rooms/"+roomA+"/readings/hourly")
+	want(t, rec, 200)
+	if strings.TrimSpace(rec.Body.String()) != "[]" {
+		t.Fatalf("want [], got %s", rec.Body.String())
+	}
+}
+
+func TestHourlyStoreErrorIs500(t *testing.T) {
+	rec := do(t, fakeStore{err: errors.New("secret sql")}, orgA, "GET", "/v1/rooms/"+roomA+"/readings/hourly")
 	want(t, rec, 500)
 	if strings.Contains(rec.Body.String(), "secret") {
 		t.Fatal("error detail leaked")

@@ -111,6 +111,37 @@ func (s *Store) Readings(ctx context.Context, orgID, roomID string, since time.T
 	return out, true, rows.Err()
 }
 
+// HourlyReadings averages a room's readings per hour since the given time,
+// oldest first. time_bucket is TimescaleDB's GROUP BY for time ranges.
+func (s *Store) HourlyReadings(ctx context.Context, orgID, roomID string, since time.Time) ([]httpapi.HourlyReading, bool, error) {
+	ok, err := s.roomInOrg(ctx, orgID, roomID)
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT time_bucket('1 hour', device_time) AS hour,
+		        round(avg(temperature_c)::numeric, 1)::float8,
+		        round(avg(humidity_rh)::numeric, 1)::float8,
+		        count(*)
+		   FROM readings
+		  WHERE room_id = $1 AND org_id = $2 AND device_time >= $3
+		  GROUP BY hour
+		  ORDER BY hour`, roomID, orgID, since)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	var out []httpapi.HourlyReading
+	for rows.Next() {
+		var h httpapi.HourlyReading
+		if err := rows.Scan(&h.Hour, &h.TemperatureC, &h.HumidityRH, &h.Count); err != nil {
+			return nil, false, err
+		}
+		out = append(out, h)
+	}
+	return out, true, rows.Err()
+}
+
 // UserByEmail finds a user by email, ignoring upper/lower case (matching the
 // users_email_lower_idx unique index).
 func (s *Store) UserByEmail(ctx context.Context, email string) (httpapi.User, bool, error) {

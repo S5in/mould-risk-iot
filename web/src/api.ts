@@ -7,6 +7,8 @@
 export type Property = { id: string; name: string }
 export type Room = { id: string; name: string }
 export type Reading = { time: string; temperature_c: number; humidity_rh: number }
+// One hour's average, for the 7-day chart. count = how many readings were averaged.
+export type HourlyReading = { hour: string; temperature_c: number; humidity_rh: number; count: number }
 export type RiskLevel = 'low' | 'medium' | 'high'
 
 export type Risk = {
@@ -102,5 +104,6 @@ export const api = {
   rooms: (propertyId: string) => request<Room[]>(`/v1/properties/${propertyId}/rooms`),
   risk: (roomId: string) => request<Risk>(`/v1/rooms/${roomId}/risk`),
   readings: (roomId: string, hours = 24) => request<Reading[]>(`/v1/rooms/${roomId}/readings?hours=${hours}`),
+  hourly: (roomId: string, days = 7) => request<HourlyReading[]>(`/v1/rooms/${roomId}/readings/hourly?days=${days}`),
   alerts: (state: 'open' | 'all' = 'open') => request<Alert[]>(`/v1/alerts?state=${state}`),
 }
