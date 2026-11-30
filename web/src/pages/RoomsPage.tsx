@@ -5,7 +5,8 @@ import { Alert, Anchor, Button, Card, Collapse, Container, Group, Loader, Stack,
 import { api, ApiError, type Alert as AlertInfo, type Property, type Risk, type Room } from '../api'
 import { useAuth } from '../auth'
 import RiskBadge from '../components/RiskBadge'
-import { ago } from '../format'
+import { ago, stickyHeader } from '../format'
+
 
 type RoomView = { room: Room; risk: Risk | null } // risk is null when the room has no readings yet
 type PropertyView = { property: Property; rooms: RoomView[] }
@@ -57,11 +58,11 @@ export default function RoomsPage() {
 
   return (
     <Container size="sm" py="md">
-      <Group justify="space-between" mb="md">
+      <Group justify="space-between" mb="md" py="xs" style={stickyHeader}>
         <Title order={3}>Rooms</Title>
         <Group gap="xs">
-          <Button variant="default" size="xs" onClick={refresh}>Refresh</Button>
-          <Button variant="subtle" size="xs" onClick={logout}>Sign out</Button>
+          <Button variant="default" size="sm" onClick={refresh}>Refresh</Button>
+          <Button variant="subtle" size="sm" onClick={logout}>Sign out</Button>
         </Group>
       </Group>
 

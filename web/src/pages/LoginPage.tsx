@@ -31,12 +31,12 @@ export default function LoginPage() {
       <Paper withBorder p="lg" radius="md">
         <form onSubmit={submit}>
           <Stack>
-            <TextInput label="Email" type="email" autoComplete="username" required
+            <TextInput size="md" label="Email" type="email" autoComplete="username" required
               value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
-            <PasswordInput label="Password" autoComplete="current-password" required
+            <PasswordInput size="md" label="Password" autoComplete="current-password" required
               value={password} onChange={(e) => setPassword(e.currentTarget.value)} />
             {error && <Alert color="red" variant="light">{error}</Alert>}
-            <Button type="submit" loading={busy} fullWidth>Sign in</Button>
+            <Button size="md" type="submit" loading={busy} fullWidth>Sign in</Button>
           </Stack>
         </form>
       </Paper>

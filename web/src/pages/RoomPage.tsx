@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { Alert, Anchor, Card, Container, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Card, Container, Group, Loader, Stack, Text, Title, Box } from '@mantine/core'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, type Reading, type Risk } from '../api'
 import RiskBadge from '../components/RiskBadge'
-import { ago } from '../format'
+import { ago, stickyHeader } from '../format'
 
 // One point on the chart: time as a number (ms) so the x-axis is to scale.
 type Point = { t: number; temp: number; rh: number }
@@ -29,11 +29,13 @@ export default function RoomPage() {
 
   return (
     <Container size="sm" py="md">
-      <Anchor component={Link} to="/" size="sm">← All rooms</Anchor>
-      <Group justify="space-between" mt="xs" mb="md">
-        <Title order={3}>{roomName}</Title>
-        {risk && <RiskBadge level={risk.level} stale={risk.stale} />}
-      </Group>
+        <Box py="xs" mb="md" style={stickyHeader}>
+        <Anchor component={Link} to="/" size="md" py={6} display="inline-block">← All rooms</Anchor>
+        <Group justify="space-between">
+          <Title order={3}>{roomName}</Title>
+          {risk && <RiskBadge level={risk.level} stale={risk.stale} />}
+        </Group>
+      </Box>
 
       {error && <Alert color="red">{error}</Alert>}
       {!error && !points && <Group justify="center" py="xl"><Loader /></Group>}
@@ -56,11 +58,11 @@ export default function RoomPage() {
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={points}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={hhmm} />
+                <XAxis minTickGap={24} dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={hhmm} />
                 <YAxis domain={[30, 100]} width={36} />
                 {/* The thresholds from the risk model, so the user sees why a room is medium or high */}
-                <ReferenceLine y={60} stroke="orange" strokeDasharray="4 4" label={{ value: 'medium 60%', position: 'insideTopLeft', fontSize: 11 }} />
-                <ReferenceLine y={70} stroke="red" strokeDasharray="4 4" label={{ value: 'high 70%', position: 'insideTopLeft', fontSize: 11 }} />
+                <ReferenceLine y={60} stroke="orange" strokeDasharray="4 4" label={{ value: 'medium 60%', position: 'insideBottomLeft', fontSize: 11 }} />
+                <ReferenceLine y={70} stroke="red" strokeDasharray="4 4" label={{ value: 'high 70%', position: 'insideBottomLeft', fontSize: 11 }} />
                 <Tooltip labelFormatter={(t) => hhmm(Number(t))} formatter={(v) => [`${Number(v).toFixed(1)} %`, 'Humidity']} />
                 <Line dataKey="rh" stroke="#228be6" dot={false} isAnimationActive={false} />
               </LineChart>
@@ -72,8 +74,8 @@ export default function RoomPage() {
             <ResponsiveContainer width="100%" height={180}>
               <LineChart data={points}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={hhmm} />
-                <YAxis domain={['dataMin - 1', 'dataMax + 1']} width={36} tickFormatter={(v) => Number(v).toFixed(0)} />
+                <XAxis minTickGap={24} dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={hhmm} />
+                <YAxis domain={[(min: number) => Math.floor(min - 1), (max: number) => Math.ceil(max + 1)]} allowDecimals={false} width={36} />
                 <Tooltip labelFormatter={(t) => hhmm(Number(t))} formatter={(v) => [`${Number(v).toFixed(1)} °C`, 'Temperature']} />
                 <Line dataKey="temp" stroke="#fa5252" dot={false} isAnimationActive={false} />
               </LineChart>

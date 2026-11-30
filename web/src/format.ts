@@ -7,3 +7,10 @@ export function ago(seconds: number): string {
   if (hours < 36) return `${hours} h ago`
   return `${Math.round(hours / 24)} days ago`
 }
+// Keeps a page header (title, back link, buttons) on screen while the page scrolls.
+export const stickyHeader = {
+  position: 'sticky',
+  top: 0,
+  zIndex: 10,
+  background: 'var(--mantine-color-body)',
+} as const
